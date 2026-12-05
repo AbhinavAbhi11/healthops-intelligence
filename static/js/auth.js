@@ -13,6 +13,9 @@
 
   function authMarkup(setup, message = "") {
     const fields = setup ? `
+      <label>One-time setup key (required on the hosted demo)
+        <input name="bootstrap_token" type="password" minlength="32" autocomplete="off" placeholder="Paste the key from Render environment settings">
+      </label>
       <label>Hospital / organization name
         <input name="organization_name" required minlength="2" maxlength="200" autocomplete="organization" placeholder="e.g. City Care Hospital">
       </label>
@@ -53,7 +56,7 @@
             <button class="authSubmit" type="submit">${setup ? "Create workspace and continue" : "Sign in"}</button>
           </form>
           <p id="authMessage" class="authMessage" role="status">${message}</p>
-          <p class="authPrivacy">Use synthetic or properly de-identified healthcare data only in this local development build.</p>
+          <p class="authPrivacy">Use synthetic or properly de-identified healthcare data only. This is a single-owner portfolio demo.</p>
         </section>
       </div>`;
   }
@@ -64,17 +67,22 @@
     const button = form.querySelector("button[type=submit]");
     const message = document.getElementById("authMessage");
     const data = Object.fromEntries(new FormData(form).entries());
+    const bootstrapToken = setup ? String(data.bootstrap_token || "").trim() : "";
+    delete data.bootstrap_token;
     if (setup && data.password !== data.confirm_password) {
       message.textContent = "The passwords do not match.";
       return;
     }
     button.disabled = true;
-    button.textContent = setup ? "Creating workspace???" : "Signing in???";
+    button.textContent = setup ? "Creating workspace…" : "Signing in…";
     message.textContent = "";
     try {
       const response = await fetch(setup ? "/api/auth/setup" : "/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(setup && bootstrapToken ? { "X-HealthOps-Bootstrap-Token": bootstrapToken } : {})
+        },
         credentials: "same-origin",
         body: JSON.stringify(data)
       });
@@ -96,7 +104,7 @@
     wrap.className = "accountControls";
     const name = document.createElement("span");
     name.className = "accountName";
-    name.textContent = `${identity.display_name || identity.email || "Signed in"} ?? ${identity.organization_name || "Workspace"}`;
+    name.textContent = `${identity.display_name || identity.email || "Signed in"} · ${identity.organization_name || "Workspace"}`;
     const logout = document.createElement("button");
     logout.className = "logoutBtn";
     logout.type = "button";
