@@ -22,7 +22,7 @@ Set these environment variables in the Render service:
 | `HEALTHOPS_HOST` | `0.0.0.0` |
 | `HEALTHOPS_LLM_ENABLED` | `false` |
 | `HEALTHOPS_DATA_DIR` | `/tmp/healthops-data` |
-| `HEALTHOPS_BOOTSTRAP_TOKEN` | A unique random secret of at least 32 characters |
+| `HEALTHOPS_BOOTSTRAP_TOKEN` | A unique random secret of at least 32 characters, required only until the first owner is created |
 | `HEALTHOPS_DB_HOST` | Neon host |
 | `HEALTHOPS_DB_PORT` | Neon port |
 | `HEALTHOPS_DB_NAME` | Neon database name |
@@ -40,7 +40,7 @@ From the project root on your trusted Windows machine, activate the project
 virtual environment and run:
 
 ```powershell
-.`.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m alembic upgrade head
 ```
 
@@ -51,13 +51,13 @@ Do not use the database owner password as the application password.
 
 ## Create the first owner
 
-1. Deploy after migrations are complete.
+1. Deploy after migrations are complete and keep a strong bootstrap token set.
 2. Open the Render URL. The first-owner setup screen asks for the bootstrap key.
 3. Paste the value of `HEALTHOPS_BOOTSTRAP_TOKEN` from Render's environment
    settings and create the owner account.
-4. Once setup succeeds, immediately delete `HEALTHOPS_BOOTSTRAP_TOKEN` from
-   Render's environment settings and save/redeploy. The server also removes
-   the token from its current process after successful setup.
+4. After setup succeeds, delete `HEALTHOPS_BOOTSTRAP_TOKEN` from Render's
+   environment settings and save/redeploy. The server checks the database's
+   setup state at startup, so subsequent restarts do not need the token.
 5. Sign in with the owner credentials.
 
 The database bootstrap function permits only the first owner. No public
