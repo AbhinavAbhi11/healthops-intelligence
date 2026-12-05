@@ -13,9 +13,9 @@
 
   function authMarkup(setup, message = "") {
     const fields = setup ? `
-      ${window.HEALTHOPS_HOSTED_DEMO ? `<label>One-time setup key
-        <input name="bootstrap_token" type="password" required minlength="32" autocomplete="off" placeholder="Paste the key from Render environment settings">
-      </label>` : ""}
+      <label>One-time setup key (required on the hosted demo)
+        <input name="bootstrap_token" type="password" minlength="32" autocomplete="off" placeholder="Paste the key from Render environment settings">
+      </label>
       <label>Hospital / organization name
         <input name="organization_name" required minlength="2" maxlength="200" autocomplete="organization" placeholder="e.g. City Care Hospital">
       </label>
@@ -67,6 +67,8 @@
     const button = form.querySelector("button[type=submit]");
     const message = document.getElementById("authMessage");
     const data = Object.fromEntries(new FormData(form).entries());
+    const bootstrapToken = setup ? String(data.bootstrap_token || "").trim() : "";
+    delete data.bootstrap_token;
     if (setup && data.password !== data.confirm_password) {
       message.textContent = "The passwords do not match.";
       return;
@@ -79,7 +81,7 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(setup && data.bootstrap_token ? { "X-HealthOps-Bootstrap-Token": data.bootstrap_token } : {})
+          ...(setup && bootstrapToken ? { "X-HealthOps-Bootstrap-Token": bootstrapToken } : {})
         },
         credentials: "same-origin",
         body: JSON.stringify(data)
