@@ -2998,14 +2998,15 @@ class Handler(BaseHTTPRequestHandler):
         return morsel.value if morsel else None
 
     def _cookie_header(self, token=None, clear=False):
+        secure = "; Secure" if SETTINGS.hosted_demo else ""
         if clear:
             return (
                 f"{SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; "
-                "Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict"
+                f"Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict{secure}"
             )
         return (
             f"{SESSION_COOKIE_NAME}={token}; Path=/; Max-Age=43200; "
-            "HttpOnly; SameSite=Strict"
+            f"HttpOnly; SameSite=Strict{secure}"
         )
 
     def _identity_from_session(self):
@@ -3370,6 +3371,11 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             if path == "/api/auth/setup":
+                if SETTINGS.hosted_demo:
+                    expected = os.environ.get("HEALTHOPS_BOOTSTRAP_TOKEN", "")
+                    supplied = self.headers.get("X-HealthOps-Bootstrap-Token", "")
+                    if not expected or not secrets.compare_digest(supplied, expected):
+                        return self.send_json({"error": "A valid one-time setup key is required."}, 403)
                 request = json.loads(body or b"{}")
                 if request.get("password") != request.get("confirm_password"):
                     raise ValueError("The passwords do not match.")
@@ -3379,6 +3385,9 @@ class Handler(BaseHTTPRequestHandler):
                     request.get("email", ""),
                     request.get("password", ""),
                 )
+                if SETTINGS.hosted_demo:
+                    # Prevent reuse of the bootstrap secret by this running process.
+                    os.environ.pop("HEALTHOPS_BOOTSTRAP_TOKEN", None)
                 return self.send_json(
                     {"ok": True, "identity": identity},
                     201,
