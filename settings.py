@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import ipaddress
 import os
-import secrets
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -74,9 +73,12 @@ class Settings:
         if hosted_demo:
             if environment != "development" or host != "0.0.0.0":
                 raise SettingsError("Hosted demo requires HEALTHOPS_ENV=development and HEALTHOPS_HOST=0.0.0.0.")
+            # render_start.py checks the database's first-owner state and requires
+            # a strong token while setup is pending. After setup, restarts are safe
+            # without retaining the bootstrap secret in the hosting environment.
             bootstrap_token = source.get("HEALTHOPS_BOOTSTRAP_TOKEN", "")
-            if len(bootstrap_token) < 32:
-                raise SettingsError("HEALTHOPS_BOOTSTRAP_TOKEN must contain at least 32 characters.")
+            if bootstrap_token and len(bootstrap_token) < 32:
+                raise SettingsError("HEALTHOPS_BOOTSTRAP_TOKEN must contain at least 32 characters when set.")
         else:
             if host != "localhost":
                 try:
@@ -85,7 +87,7 @@ class Settings:
                     raise SettingsError("HEALTHOPS_HOST must be localhost or a loopback IP.") from exc
                 if not address.is_loopback or address.version != 4:
                     raise SettingsError("Network binding is disabled. Use 127.0.0.1 or localhost.")
-        
+
         port = _parse_int(source.get("HEALTHOPS_PORT", source.get("PORT", source.get("CARELENS_PORT", "8765"))), "HEALTHOPS_PORT", 1, 65535)
         upload = _parse_int(source.get("HEALTHOPS_MAX_UPLOAD_MB", "100"), "HEALTHOPS_MAX_UPLOAD_MB", 1, 500)
         log_level = source.get("HEALTHOPS_LOG_LEVEL", "INFO").strip().upper()
