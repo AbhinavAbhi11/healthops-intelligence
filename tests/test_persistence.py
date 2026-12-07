@@ -161,10 +161,6 @@ class LocalPersistenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid job identifier"):
             self.store.save_job("../bad", {"status": "complete"})
 
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
 class TenantLocalPersistenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(
@@ -209,3 +205,7 @@ class TenantLocalPersistenceTests(unittest.TestCase):
         from persistence import TenantLocalPersistence
         with self.assertRaisesRegex(ValueError, "workspace_id must be a valid UUID"):
             TenantLocalPersistence(self.root, "../../other-workspace")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
