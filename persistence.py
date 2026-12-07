@@ -540,3 +540,38 @@ class LocalPersistence:
 
         for path in self.snapshots_dir.glob(".tmp-*"):
             shutil.rmtree(path, ignore_errors=True)
+
+class TenantLocalPersistence:
+    """A workspace-scoped local store with a validated filesystem namespace.
+
+    This is a storage-isolation primitive for the local runtime. The caller must
+    obtain workspace_id from the authenticated server-side identity; never pass
+    an identifier supplied directly by an HTTP request. Hosted production use
+    still requires durable storage and tenant authorization at the request layer.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        workspace_id: str,
+        *,
+        enabled: bool = True,
+    ):
+        try:
+            canonical_id = str(uuid.UUID(str(workspace_id)))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("workspace_id must be a valid UUID.") from exc
+
+        base = Path(root).expanduser().resolve()
+        tenant_root = (base / "tenants" / canonical_id).resolve()
+        tenant_parent = (base / "tenants").resolve()
+        if not tenant_root.is_relative_to(tenant_parent):
+            raise ValueError("Invalid workspace storage namespace.")
+
+        self.workspace_id = canonical_id
+        self.root = tenant_root
+        self._store = LocalPersistence(tenant_root, enabled=enabled)
+
+    def __getattr__(self, name: str):
+        """Delegate the established persistence API to this tenant's store."""
+        return getattr(self._store, name)
