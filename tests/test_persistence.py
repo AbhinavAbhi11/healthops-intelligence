@@ -164,3 +164,48 @@ class LocalPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TenantLocalPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(
+            prefix="healthops-tenant-storage-test-"
+        )
+        self.root = Path(self.temp.name)
+        self.workspace_a = "11111111-1111-4111-8111-111111111111"
+        self.workspace_b = "22222222-2222-4222-8222-222222222222"
+        from persistence import TenantLocalPersistence
+        self.store_a = TenantLocalPersistence(self.root, self.workspace_a)
+        self.store_b = TenantLocalPersistence(self.root, self.workspace_b)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_workspace_snapshots_are_isolated(self):
+        self.store_a.save_workspace({
+            "tables": {"patients": pd.DataFrame({"count": [10]})},
+            "source_tables": None,
+            "cleaned": {},
+            "goal": "workspace A",
+        })
+        self.store_b.save_workspace({
+            "tables": {"patients": pd.DataFrame({"count": [99]})},
+            "source_tables": None,
+            "cleaned": {},
+            "goal": "workspace B",
+        })
+
+        self.assertEqual(self.store_a.load_workspace()["goal"], "workspace A")
+        self.assertEqual(self.store_b.load_workspace()["goal"], "workspace B")
+        self.assertNotEqual(self.store_a.root, self.store_b.root)
+
+    def test_jobs_with_same_identifier_are_isolated(self):
+        self.store_a.save_job("same_job_id", {"status": "complete", "owner": "A"})
+        self.store_b.save_job("same_job_id", {"status": "complete", "owner": "B"})
+
+        self.assertEqual(self.store_a.get_job("same_job_id")["owner"], "A")
+        self.assertEqual(self.store_b.get_job("same_job_id")["owner"], "B")
+
+    def test_invalid_workspace_identifier_is_rejected(self):
+        from persistence import TenantLocalPersistence
+        with self.assertRaisesRegex(ValueError, "workspace_id must be a valid UUID"):
+            TenantLocalPersistence(self.root, "../../other-workspace")
